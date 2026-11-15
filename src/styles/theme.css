@@ -54,3 +54,39 @@ h1, h2, h3, h4, h5, h6,
 .q-toggle__track {
   border-radius: 999px;
 }
+
+/* Íconos más pequeños */
+.q-btn .q-icon,
+.q-btn .q-spinner {
+  font-size: 1.3em;
+}
+
+.q-field__marginal {
+  font-size: 20px;
+}
+
+.q-expansion-item .q-icon,
+.q-breadcrumbs .q-icon {
+  font-size: 1.2em;
+}
+
+/* Trazo un poco más fino: se ven más elegantes y menos pesados */
+.material-symbols-rounded {
+  font-variation-settings: 'wght' 350;
+}
+
+@media (max-width: 599px) {
+  .q-toolbar {
+    min-height: 48px;
+    padding: 0 8px;
+  }
+  .q-page {
+    padding: 8px !important;
+  }
+  .text-h4 { font-size: 1.6rem; }
+  .text-h5 { font-size: 1.3rem; }
+  .text-h6 { font-size: 1.1rem; }
+  .q-btn { font-size: 13px; }
+  .q-field__native,
+  .q-field__input { font-size: 14px; }
+}

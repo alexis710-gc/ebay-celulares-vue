@@ -15,7 +15,16 @@
 
             <div class="row q-col-gutter-md">
               <div class="col-12 col-sm-6">
-                <q-input v-model="form.brand" outlined label="Marca *" :rules="[required]" />
+                <q-select
+                  v-model="form.brand"
+                  :options="brandList"
+                  outlined
+                  use-input
+                  new-value-mode="add-unique"
+                  input-debounce="0"
+                  label="Marca *"
+                  :rules="[required]"
+                />              
               </div>
               <div class="col-12 col-sm-6">
                 <q-input v-model="form.color" outlined label="Color *" :rules="[required]" />
@@ -108,6 +117,7 @@ const $q = useQuasar()
 
 const storageOptions = [64, 128, 256, 512, 1024]
 const conditionOptions = ['Nuevo', 'Reacondicionado', 'Usado']
+const brandList = ['Apple', 'Samsung', 'Xiaomi', 'Motorola', 'Google', 'OnePlus', 'Huawei', 'Oppo', 'Realme', 'Honor']
 
 const createEmptyForm = () => ({
   title: '',

@@ -43,11 +43,11 @@
           </div>
           
         <div v-else-if="paginatedProducts.length" class="row q-col-gutter-md">
-          <div
-            v-for="p in paginatedProducts"
-            :key="p.id"
-            class="col-12 col-sm-6 col-md-4 col-lg-3"
-          >
+           <div
+              v-for="p in paginatedProducts"
+              :key="p.id"
+              class="col-6 col-sm-4 col-md-3 col-xl-2"
+            >
             <ProductCard :product="p" @view-detail="goToDetail" @add-to-cart="addToCart" />
           </div>
         </div>
