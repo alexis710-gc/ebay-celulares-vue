@@ -2,8 +2,9 @@
   <q-layout view="hHh LpR fFf">
     <Navbar
       v-model:search="search"
-      :cart-count="cart.length"
+      :cart-count="cartCount"
       @toggle-filters="drawerOpen = !drawerOpen"
+      @open-cart="cartOpen = true"
     />
 
     <q-drawer v-model="drawerOpen" show-if-above bordered :width="280" :breakpoint="1024">
@@ -11,6 +12,8 @@
         v-model="filters"
         :brand-options="brandOptions"
         :storage-options="storageOptions"
+        :system-options="systemOptions"
+        :screen-options="screenOptions"
         :price-limits="priceLimits"
         @reset="resetFilters"
       />
@@ -71,6 +74,8 @@
         </div>
       </q-page>
     </q-page-container>
+
+    <CartDialog v-model="cartOpen" />
   </q-layout>
 </template>
 
@@ -81,42 +86,51 @@ import { useQuasar } from 'quasar'
 import Navbar from '../components/Navbar.vue'
 import SidebarFilters from '../components/SidebarFilters.vue'
 import ProductCard from '../components/ProductCard.vue'
+import CartDialog from '../components/CartDialog.vue'
+import { useCart } from '../composables/useCart'
 
 const $q = useQuasar()
 const router = useRouter()
+const { count: cartCount, addItem } = useCart()
 
 import {getAds} from '../services/ads'
 
 const products = ref ([])
 const loading = ref (true)
 
-const PER_PAGE = 8
+const PER_PAGE = 25
 
 const brandOptions = computed(() => [...new Set(products.value.map((p) => p.brand))].sort())
 const storageOptions = computed(() => [...new Set(products.value.map((p) => p.storage))].sort((a, b) => a - b))
+const systemOptions = computed(() => [...new Set(products.value.map((p) => p.system).filter(Boolean))].sort())
+const screenOptions = computed(() => [...new Set(products.value.map((p) => Number(p.screen)).filter(Number.isFinite))].sort((a, b) => a - b))
 const priceLimits = computed (()=> {
   const prices = products.value.map((p)=>p.price)
-  const max= prices.length ? Math.ceil(Math.max(...prices)/100)*100: 1000
+  const max= prices.length ? Math.max(100, Math.ceil(Math.max(...prices)/100)*100): 1000
   return { min: 0, max}
 })
 
 const createDefaultFilters = () => ({
   brands: [],
   conditions: [],
+  systems: [],
+  screens: [],
   storage: [],
+  newOnly: false,
   freeShipping: false,
   priceRange: { min: priceLimits.value.min, max: priceLimits.value.max }
 })
 
 const search = ref('')
-const sortBy = ref('relevance')
+const sortBy = ref('date-desc')
 const page = ref(1)
 const drawerOpen = ref(false)
+const cartOpen = ref(false)
 const filters = ref(createDefaultFilters())
-const cart = ref([])
 
 const sortOptions = [
-  { label: 'Relevancia', value: 'relevance' },
+  { label: 'Más recientes', value: 'date-desc' },
+  { label: 'Más antiguos', value: 'date-asc' },
   { label: 'Precio: menor a mayor', value: 'price-asc' },
   { label: 'Precio: mayor a menor', value: 'price-desc' },
   { label: 'Mejor valorados', value: 'rating' }
@@ -127,9 +141,12 @@ const filteredProducts = computed(() => {
   const f = filters.value
 
   const list = products.value.filter((p) => {
-    if (q && !`${p.title} ${p.brand}`.toLowerCase().includes(q)) return false
+    if (q && !`${p.title} ${p.model || ''} ${p.brand}`.toLowerCase().includes(q)) return false
     if (f.brands.length && !f.brands.includes(p.brand)) return false
     if (f.conditions.length && !f.conditions.includes(p.condition)) return false
+    if (f.newOnly && p.condition !== 'Nuevo') return false
+    if (f.systems.length && !f.systems.includes(p.system)) return false
+    if (f.screens.length && !f.screens.includes(Number(p.screen))) return false
     if (f.storage.length && !f.storage.includes(p.storage)) return false
     if (f.freeShipping && !p.freeShipping) return false
     if (p.price < f.priceRange.min || p.price > f.priceRange.max) return false
@@ -137,6 +154,8 @@ const filteredProducts = computed(() => {
   })
 
   const sorters = {
+    'date-desc': (a, b) => getCreatedAtMillis(b) - getCreatedAtMillis(a),
+    'date-asc': (a, b) => getCreatedAtMillis(a) - getCreatedAtMillis(b),
     'price-asc': (a, b) => a.price - b.price,
     'price-desc': (a, b) => b.price - a.price,
     rating: (a, b) => b.rating - a.rating
@@ -161,8 +180,16 @@ function resetFilters () {
 
 function clearAll () {
   search.value = ''
-  sortBy.value = 'relevance'
+  sortBy.value = 'date-desc'
   resetFilters()
+}
+
+function getCreatedAtMillis (product) {
+  const createdAt = product.createdAt
+  if (createdAt?.toMillis) return createdAt.toMillis()
+  if (createdAt?.toDate) return createdAt.toDate().getTime()
+  const parsed = Date.parse(createdAt || '')
+  return Number.isFinite(parsed) ? parsed : 0
 }
 
 function goToDetail (id) {
@@ -170,10 +197,12 @@ function goToDetail (id) {
 }
 
 function addToCart (product) {
-  cart.value.push(product)
+  const added = addItem(product)
   $q.notify({
-    type: 'positive',
-    message: `${product.title} agregado al carrito`,
+    type: added ? 'positive' : 'warning',
+    message: added
+      ? `${product.title} agregado al carrito`
+      : `No hay más unidades disponibles de ${product.title}`,
     position: 'top-right',
     timeout: 1800
   })

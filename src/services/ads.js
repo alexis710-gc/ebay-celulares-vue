@@ -48,6 +48,10 @@ export async function createAd (data, files) {
   return ref.id
 }
 
+export async function saveAdImages (id, images) {
+  await updateDoc(doc(db, 'anuncios', String(id)), { images })
+}
+
 export async function getAds () {
   const snap = await getDocs(query(collection(db, 'anuncios'), orderBy('createdAt', 'desc')))
   return snap.docs.map(toProduct)

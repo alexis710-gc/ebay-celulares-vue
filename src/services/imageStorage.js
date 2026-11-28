@@ -31,18 +31,53 @@ async function shrink (file, max = 1200) {
 export async function uploadAdImages (adId, files) {
   const saved = []
   let rev = null
+  const usedNames = new Set()
+
+  try {
+    const { data } = await api.get(`/${adId}`)
+    rev = data._rev
+    Object.keys(data._attachments || {}).forEach((name) => usedNames.add(name))
+  } catch (error) {
+    if (error.response?.status !== 404) throw error
+  }
+
+  let fileNumber = 0
   for (let i = 0; i < files.length; i++) {
     const blob = await shrink(files[i])
     const ext = blob.type === 'image/webp' ? 'webp' : files[i].name.split('.').pop().toLowerCase()
-    const fileName = `archivo${i}.${ext}`
+    let fileName
+    do {
+      fileName = `archivo${fileNumber++}.${ext}`
+    } while (usedNames.has(fileName))
+
     const { data } = await api.put(`/${adId}/${fileName}`, blob, {
       params: rev ? { rev } : {},
       headers: { 'Content-Type': blob.type || files[i].type }
     })
     rev = data.rev
+    usedNames.add(fileName)
     saved.push({ docId: adId, fileName })
   }
   return saved
+}
+
+export async function deleteAdImage (image) {
+  if (!image || typeof image === 'string' || !image.docId || !image.fileName) return
+
+  let document
+  try {
+    const { data } = await api.get(`/${image.docId}`)
+    document = data
+  } catch (error) {
+    if (error.response?.status === 404) return
+    throw error
+  }
+
+  if (!document._attachments?.[image.fileName]) return
+
+  await api.delete(`/${image.docId}/${encodeURIComponent(image.fileName)}`, {
+    params: { rev: document._rev }
+  })
 }
 
 // Acepta una foto de CouchDB ({ docId, fileName }) o una URL normal (texto)
